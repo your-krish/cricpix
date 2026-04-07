@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CricPix</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        .gradient-cricket {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #60a5fa 100%);
+        }
+        .gradient-green {
+            background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.12);
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-left: 4px solid #3b82f6;
+        }
+        .video-thumbnail {
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+        }
+        .video-thumbnail::after {
+            content: '▶';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .video-thumbnail:hover::after {
+            opacity: 1;
+        }
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+        .academy-marker {
+            width: 40px;
+            height: 40px;
+            background: #ef4444;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .academy-marker::before {
+            content: '🏏';
+            transform: rotate(45deg);
+            font-size: 1.2rem;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+
+        /* Dark mode base */
+        body.dark {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        body.dark .stat-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-left: 4px solid #3b82f6;
+        }
+
+        /* Dark mode toggle button */
+        .dark-toggle {
+            width: 52px;
+            height: 28px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+            border: none;
+            outline: none;
+            flex-shrink: 0;
+        }
+        .dark-toggle.active {
+            background: #1d4ed8;
+        }
+        .dark-toggle::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.3s;
+        }
+        .dark-toggle.active::after {
+            transform: translateX(24px);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, createContext, useContext } = React;
+
+        // Dark mode context
+        const DarkModeContext = createContext(false);
+
+        // Sample data
+        const PLAYERS_DATA = [
+            {
+                id: 1,
+                name: "Virat Kohli",
+                country: "India",
+                role: "Batsman",
+                image: "🏏",
+                stats: {
+                    ipl:  { matches: 252, runs: 7962, avg: 37.17, hundreds: 0, fifties: 54, team: "RCB", titles: 0, sr: 130.2 },
+                    test: { matches: 113, runs: 8848, avg: 49.15, hundreds: 29, fifties: 30 },
+                    odi:  { matches: 292, runs: 13906, avg: 58.18, hundreds: 50, fifties: 72 },
+                    t20:  { matches: 117, runs: 4008, avg: 52.73, hundreds: 1, fifties: 38 }
+                },
+                trending: true
+            },
+            {
+                id: 2,
+                name: "Rohit Sharma",
+                country: "India",
+                role: "Batsman",
+                image: "🏏",
+                stats: {
+                    ipl:  { matches: 257, runs: 6628, avg: 29.59, hundreds: 1, fifties: 40, team: "MI", titles: 5, sr: 130.6 },
+                    test: { matches: 59, runs: 4301, avg: 46.24, hundreds: 11, fifties: 17 },
+                    odi:  { matches: 262, runs: 10709, avg: 49.13, hundreds: 31, fifties: 57 },
+                    t20:  { matches: 151, runs: 3974, avg: 31.32, hundreds: 5, fifties: 29 }
+                },
+                trending: true
+            },
+            {
+                id: 3,
+                name: "Jasprit Bumrah",
+                country: "India",
+                role: "Bowler",
+                image: "🎯",
+                stats: {
+                    ipl:  { matches: 143, wickets: 163, avg: 23.37, economy: 7.39, fiveWickets: 0, team: "MI", titles: 5, sr: 18.9 },
+                    test: { matches: 36, wickets: 159, avg: 21.99, economy: 2.69, fiveWickets: 10 },
+                    odi:  { matches: 89, wickets: 149, avg: 23.55, economy: 4.61, fiveWickets: 3 },
+                    t20:  { matches: 70, wickets: 89, avg: 19.71, economy: 6.48, fiveWickets: 0 }
+                },
+                trending: false
+            },
+            {
+                id: 4,
+                name: "Joe Root",
+                country: "England",
+                role: "Batsman",
+                image: "🏏",
+                stats: {
+                    ipl:  { matches: 0, runs: 0, avg: 0, hundreds: 0, fifties: 0, team: "—", titles: 0, sr: 0 },
+                    test: { matches: 146, runs: 12377, avg: 50.31, hundreds: 33, fifties: 64 },
+                    odi:  { matches: 171, runs: 6525, avg: 47.63, hundreds: 16, fifties: 39 },
+                    t20:  { matches: 32, runs: 893, avg: 35.72, hundreds: 0, fifties: 5 }
+                },
+                trending: false
+            },
+            {
+                id: 5,
+                name: "Steve Smith",
+                country: "Australia",
+                role: "Batsman",
+                image: "🏏",
+                stats: {
+                    ipl:  { matches: 120, runs: 2950, avg: 33.52, hundreds: 0, fifties: 23, team: "RR/DC/PBKS", titles: 1, sr: 122.8 },
+                    test: { matches: 109, runs: 9685, avg: 56.97, hundreds: 32, fifties: 41 },
+                    odi:  { matches: 155, runs: 5136, avg: 43.34, hundreds: 12, fifties: 29 },
+                    t20:  { matches: 62, runs: 1067, avg: 24.93, hundreds: 0, fifties: 4 }
+                },
+                trending: false
+            }
+        ];
+
+        // IPL Teams data
+        const IPL_TEAMS = [
+            { id: 1, name: "Mumbai Indians", short: "MI", color: "from-blue-700 to-blue-500", titles: 5, logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSm4Ck65JfvNdq3Xsym_CdFkIA_-qXLEJEDkw&s", founded: 2008, homeGround: "Wankhede Stadium", captain: "Hardik Pandya", topScorer: "Rohit Sharma", topWickets: "Jasprit Bumrah" },
+            { id: 2, name: "Chennai Super Kings", short: "CSK", color: "from-yellow-500 to-yellow-400", titles: 5, logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTMch_m1cZ4uV8GRetGCMCUxMLuog-MRrr3-Q&s", founded: 2008, homeGround: "MA Chidambaram Stadium", captain: "MS Dhoni", topScorer: "MS Dhoni", topWickets: "Ravindra Jadeja" },
+            { id: 3, name: "Royal Challengers Bengaluru", short: "RCB", color: "from-red-700 to-red-500", titles: 1, logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScnIr3MADV5DRbk_l268F7810RirGMOH-bcg&s", founded: 2008, homeGround: "M. Chinnaswamy Stadium", captain: "Virat Kohli", topScorer: "Virat Kohli", topWickets: "Yuzvendra Chahal" },
+            { id: 4, name: "Kolkata Knight Riders", short: "KKR", color: "from-purple-700 to-purple-500", titles: 3, logo: "https://static.vecteezy.com/system/resources/previews/075/244/950/non_2x/kolkata-knight-riders-logo-kkr-logo-icon-on-transparent-background-free-png.png", founded: 2008, homeGround: "Eden Gardens", captain: "Shreyas Iyer", topScorer: "Gautam Gambhir", topWickets: "Sunil Narine" },
+            { id: 5, name: "Rajasthan Royals", short: "RR", color: "from-pink-600 to-pink-400", titles: 2, logo: "https://upload.wikimedia.org/wikipedia/en/thumb/5/5c/This_is_the_logo_for_Rajasthan_Royals%2C_a_cricket_team_playing_in_the_Indian_Premier_League_%28IPL%29.svg/1280px-This_is_the_logo_for_Rajasthan_Royals%2C_a_cricket_team_playing_in_the_Indian_Premier_League_%28IPL%29.svg.png", founded: 2008, homeGround: "Sawai Mansingh Stadium", captain: "Sanju Samson", topScorer: "Sanju Samson", topWickets: "Rashid Khan" },
+            { id: 6, name: "Delhi Capitals", short: "DC", color: "from-blue-500 to-blue-300", titles: 2, logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSIUEh_iAU-it42JVdISwVwFe9_FhdoYwmxJg&s", founded: 2008, homeGround: "Arun Jaitley Stadium", captain: "Rishabh Pant", topScorer: "Rishabh Pant", topWickets: "Anil Kumble" },
+            { id: 7, name: "Sunrisers Hyderabad", short: "SRH", color: "from-orange-600 to-orange-400", titles: 1, logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiRxci1Vwd8uEC4IB4j4M-FVCat_wcNOW9-A&s", founded: 2013, homeGround: "Rajiv Gandhi Intl. Stadium", captain: "Pat Cummins", topScorer: "David Warner", topWickets: "Bhuvneshwar Kumar" },
+            { id: 8, name: "Punjab Kings", short: "PBKS", color: "from-red-500 to-orange-400", titles: 0, logo: "https://i.pinimg.com/736x/7d/82/71/7d82710d8181a519d0531adf16cf9202.jpg", founded: 2008, homeGround: "PCA Stadium", captain: "Shikhar Dhawan", topScorer: "KL Rahul", topWickets: "Kagiso Rabada" },
+        ];
+
+        const IPL_RECORDS = [
+            { label: "Most Runs (All-time)", value: "7,962", holder: "Virat Kohli", team: "RCB", icon: "🏏" },
+            { label: "Most Wickets (All-time)", value: "201", holder: "Dwayne Bravo", team: "CSK", icon: "🎯" },
+            { label: "Highest Individual Score", value: "175*", holder: "Chris Gayle", team: "RCB", icon: "💥" },
+            { label: "Most Titles", value: "5", holder: "MI / CSK", team: "—", icon: "🏆" },
+            { label: "Most Sixes (Career)", value: "357", holder: "Chris Gayle", team: "RCB", icon: "6️⃣" },
+            { label: "Best Bowling (Innings)", value: "6/14", holder: "Sohail Tanvir", team: "RR", icon: "🔥" },
+        ];
+
+        const TRAINING_VIDEOS = [
+            {
+                id: 1,
+                title: "Perfect Cover Drive Technique",
+                shot: "Cover Drive",
+                player: "Sachin Bora",
+                category: "Batting",
+                level: "Intermediate",
+                duration: "5:24",
+                views: 11385,
+                thumbnailImage: "https://img1.hscicdn.com/image/upload/f_auto,t_ds_w_1200,q_60/lsci/db/PICTURES/CMS/367800/367878.jpg",
+                description: "Master the elegant cover drive with front foot positioning, elbow mechanics, and timing.",
+                matchContext: "Best used against full deliveries outside off-stump",
+                videoUrl: "https://www.youtube.com/watch?v=XYJxMqWzfeA"
+            },
+            {
+                id: 2,
+                title: "Pull Shot Mastery",
+                shot: "Pull Shot",
+                player: "Fitforcrick",
+                category: "Batting",
+                level: "Advanced",
+                duration: "4:30",
+                views: 434,
+                thumbnailImage: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSkybOk-k4R_-v7EzxIh05kiPSknCMHqTuqUw&s",
+                description: "Learn to dominate short-pitched bowling with proper weight transfer and head position.",
+                matchContext: "Effective against short balls on leg-middle stump",
+                videoUrl: "https://www.youtube.com/watch?v=SiUt_WihrZA"
+            },
+            {
+                id: 3,
+                title: "Yorker Bowling Tutorial",
+                shot: "Yorker",
+                player: "PATAHK100MH",
+                category: "Bowling",
+                level: "Advanced",
+                duration: "4:59",
+                views: 37840,
+                thumbnailImage: "https://st3.cricketcountry.com/wp-content/uploads/2025/05/bumrah-dismiss-sundar.jpg",
+                description: "Precision yorker delivery at death overs with wrist position and release point analysis.",
+                matchContext: "Death over specialist delivery to restrict runs",
+                videoUrl: "https://www.youtube.com/watch?v=SfVvb06dFeg"
+            },
+            {
+                id: 4,
+                title: "Sweep Shot Variations",
+                shot: "Sweep",
+                player: "Sachin Bora",
+                category: "Batting",
+                level: "Intermediate",
+                duration: "7:08",
+                views: 5848,
+                thumbnailImage: "https://images.indianexpress.com/2022/11/IND-ZIM-Surya.jpg",
+                description: "Traditional sweep, reverse sweep, and paddle sweep against spin bowling.",
+                matchContext: "Counter-attacking spinners in middle overs",
+                videoUrl: "https://www.youtube.com/watch?v=iKLlEocCQh8"
+            },
+            {
+                id: 5,
+                title: "Outswing Bowling Fundamentals",
+                shot: "Outswing",
+                player: "Vishal",
+                category: "Bowling",
+                level: "Beginner",
+                duration: "6:35",
+                views: 3892,
+                thumbnailImage: "https://i.ytimg.com/vi/PrtIubTlR-Q/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLBOUSpWyWnm6XkIzBW1rQZURvpWVg",
+                description: "Grip, seam position, and body angle for consistent outswing delivery.",
+                matchContext: "New ball bowling to dismiss top-order batsmen",
+                videoUrl: "https://www.youtube.com/watch?v=xj0RXAE7rb8"
+            },
+            {
+                id: 6,
+                title: "Helicopter Shot Breakdown",
+                shot: "Helicopter",
+                player: "Cricket Steps",
+                category: "Batting",
+                level: "Advanced",
+                duration: "5:52",
+                views: 5010,
+                thumbnailImage: "https://s2.dmcdn.net/v/IUJ211eoCleQB3Oad/x1080 ",
+                description: "Signature Dhoni shot with wrist mechanics and bottom-hand dominance.",
+                matchContext: "Death over power-hitting against yorkers",
+                videoUrl: "https://www.youtube.com/watch?v=_1PRwwo_SCQ"
+            }
+        ];
+
+        const HISTORIC_MATCHES = [
+            {
+                id: 1,
+                title: "India vs Australia - 2001 Eden Gardens Test",
+                tournament: "Border-Gavaskar Trophy",
+                year: 2001,
+                type: "Test Match",
+                description: "Historic comeback win following-on. Laxman 281, Dravid 180",
+                views: 125000,
+                duration: "Highlights 45:00",
+                iconic: true,
+                thumbnail: "🏆"
+            },
+            {
+                id: 2,
+                title: "India vs Pakistan - 2007 T20 World Cup Final",
+                tournament: "T20 World Cup",
+                year: 2007,
+                type: "T20 International",
+                description: "First T20 World Cup final. India wins by 5 runs. Misbah's scoop shot.",
+                views: 180000,
+                duration: "Full Match 3:20:00",
+                iconic: true,
+                thumbnail: "🏆"
+            },
+            {
+                id: 3,
+                title: "England vs Australia - 2019 Headingley Test",
+                tournament: "Ashes",
+                year: 2019,
+                type: "Test Match",
+                description: "Ben Stokes' miraculous 135*. England wins by 1 wicket.",
+                views: 95000,
+                duration: "Highlights 38:00",
+                iconic: true,
+                thumbnail: "🏆"
+            },
+            {
+                id: 4,
+                title: "India vs Sri Lanka - 2011 World Cup Final",
+                tournament: "ICC World Cup",
+                year: 2011,
+                type: "ODI",
+                description: "Dhoni's 91* and iconic six to win. India lifts World Cup after 28 years.",
+                views: 210000,
+                duration: "Full Match 7:45:00",
+                iconic: true,
+                thumbnail: "🏆"
+            },
+            {
+                id: 5,
+                title: "South Africa vs Australia - 1999 World Cup Semi-final",
+                tournament: "ICC World Cup",
+                year: 1999,
+                type: "ODI",
+                description: "Tied match. Klusener's heroics. Australia advances on better run-rate.",
+                views: 78000,
+                duration: "Highlights 42:00",
+                iconic: false,
+                thumbnail: "🏆"
+            }
+        ];
+
+        const CRICKET_ACADEMIES = [
+            {
+                id: 1,
+                name: "Cricket Champions Academy",
+                location: "Koramangala, Bangalore",
+                distance: 2.3,
+                lat: 12.9352,
+                lng: 77.6245,
+                rating: 4.6,
+                reviews: 82,
+                fee: "₹2,500/month",
+                facilities: ["Turf Nets", "Video Analysis", "Strength Training", "Indoor Practice"],
+                coaches: 5,
+                students: 120,
+                verified: true,
+                batches: ["6-8 AM", "4-6 PM", "6-8 PM"],
+                ageGroups: ["10-14", "15-18", "Adults"],
+                contact: "+91 98765 43210"
+            },
+            {
+                id: 2,
+                name: "Pace Foundation Cricket Academy",
+                location: "Indiranagar, Bangalore",
+                distance: 4.1,
+                lat: 12.9716,
+                lng: 77.6412,
+                rating: 4.8,
+                reviews: 156,
+                fee: "₹3,800/month",
+                facilities: ["Turf Nets", "Concrete Nets", "Video Analysis", "Gym", "Indoor", "Bowling Machine"],
+                coaches: 8,
+                students: 200,
+                verified: true,
+                batches: ["5-7 AM", "7-9 AM", "4-6 PM", "6-8 PM"],
+                ageGroups: ["8-12", "13-16", "17-21", "Adults"],
+                contact: "+91 98765 11111"
+            },
+            {
+                id: 3,
+                name: "Young Strikers Cricket Club",
+                location: "Jayanagar, Bangalore",
+                distance: 3.7,
+                lat: 12.9250,
+                lng: 77.5838,
+                rating: 4.2,
+                reviews: 45,
+                fee: "₹1,800/month",
+                facilities: ["Concrete Nets", "Strength Training"],
+                coaches: 3,
+                students: 60,
+                verified: false,
+                batches: ["6-8 AM", "5-7 PM"],
+                ageGroups: ["10-16", "Adults"],
+                contact: "+91 98765 22222"
+            },
+            {
+                id: 4,
+                name: "Elite Cricket Performance Center",
+                location: "Whitefield, Bangalore",
+                distance: 8.5,
+                lat: 12.9698,
+                lng: 77.7500,
+                rating: 4.9,
+                reviews: 203,
+                fee: "₹5,000/month",
+                facilities: ["Turf Nets", "Indoor Practice", "Video Analysis", "Sports Science Lab", "Gym", "Bowling Machine", "Physio"],
+                coaches: 12,
+                students: 350,
+                verified: true,
+                batches: ["5-7 AM", "7-9 AM", "3-5 PM", "5-7 PM", "7-9 PM"],
+                ageGroups: ["6-10", "11-14", "15-18", "19-25", "Adults"],
+                contact: "+91 98765 33333",
+                scholarship: true
+            }
+        ];
+
+        // AI Shot Analysis Data
+        const SHOT_TYPES = [
+            { name: "Cover Drive", emoji: "🎯", difficulty: "Intermediate", description: "Off-side attacking stroke" },
+            { name: "Pull Shot", emoji: "💪", difficulty: "Advanced", description: "Against short-pitched delivery" },
+            { name: "Drive", emoji: "⚡", difficulty: "Intermediate", description: "Straight or off-side drive" },
+            { name: "Defense", emoji: "🛡️", difficulty: "Beginner", description: "Blocking the ball" },
+            { name: "Cut Shot", emoji: "✂️", difficulty: "Intermediate", description: "Square cut to short third" },
+            { name: "Sweep", emoji: "🔄", difficulty: "Intermediate", description: "Against spin bowling" },
+            { name: "Yorker", emoji: "🎲", difficulty: "Advanced", description: "Precise low delivery" },
+            { name: "Bouncer", emoji: "🔥", difficulty: "Advanced", description: "Short-pitched delivery" },
+        ];
+
+        const SHOT_FEEDBACK = [
+            { issue: "✓ Perfect Technique", type: "positive", details: "Excellent foot positioning and balance" },
+            { issue: "Front foot not aligned", type: "warning", details: "Align front foot with the ball trajectory for better control" },
+            { issue: "Timing early", type: "warning", details: "Wait a bit longer before playing the shot for better timing" },
+            { issue: "Timing late", type: "warning", details: "Play the shot earlier to connect better with the ball" },
+            { issue: "Poor balance", type: "warning", details: "Maintain lower center of gravity during the shot" },
+            { issue: "Elbow position incorrect", type: "warning", details: "Keep elbow high and away from the body" },
+            { issue: "Head movement issues", type: "warning", details: "Keep head still and watch the ball closely" },
+            { issue: "Back foot not in position", type: "warning", details: "Ensure back foot is positioned correctly before stroke" },
+            { issue: "✓ Great Shot Selection", type: "positive", details: "Excellent reading of the delivery" },
+            { issue: "✓ Perfect Follow-Through", type: "positive", details: "Complete and balanced follow-through" },
+        ];
+
+        const FUNDRAISERS = [
+            {
+                id: 1,
+                name: "Anil Kumar",
+                age: 16,
+                location: "Nashik, Maharashtra",
+                role: "Fast Bowler",
+                goal: 40000,
+                raised: 28500,
+                supporters: 23,
+                story: "Talented pace bowler clocking 135 kmph. Father is daily wage worker. Dreams of playing Ranji Trophy.",
+                stats: "25 wickets last season, avg 18.5",
+                verified: true,
+                academy: "Cricket Champions Academy",
+                image: "🏏",
+                recentUpdate: "Selected for district U-19 team!",
+                daysLeft: 45
+            },
+            {
+                id: 2,
+                name: "Priya Sharma",
+                age: 14,
+                location: "Jaipur, Rajasthan",
+                role: "All-rounder",
+                goal: 35000,
+                raised: 12800,
+                supporters: 15,
+                story: "Aspiring women's cricketer. Mother works as house help. Needs support for academy fees and equipment.",
+                stats: "320 runs, 18 wickets in school cricket",
+                verified: true,
+                academy: "Young Strikers Cricket Club",
+                image: "🏏",
+                recentUpdate: "Scored maiden century (102*) in inter-school match",
+                daysLeft: 30
+            },
+            {
+                id: 3,
+                name: "Ravi Patel",
+                age: 18,
+                location: "Surat, Gujarat",
+                role: "Wicketkeeper-Batsman",
+                goal: 50000,
+                raised: 45200,
+                supporters: 38,
+                story: "Orphan raised by grandmother. Exceptional wicketkeeping skills. Selected for state trials, needs tournament travel support.",
+                stats: "450 runs at avg 56.2, 35 catches, 8 stumpings",
+                verified: true,
+                academy: "Pace Foundation Cricket Academy",
+                image: "🏏",
+                recentUpdate: "Cleared state trials! Going for final camp next month.",
+                daysLeft: 12
+            },
+            {
+                id: 4,
+                name: "Kabir Singh",
+                age: 13,
+                location: "Chandigarh, Punjab",
+                role: "Spin Bowler",
+                goal: 30000,
+                raised: 8400,
+                supporters: 9,
+                story: "Leg-spinner with exceptional control. Family affected by business loss. Needs coaching to refine variations.",
+                stats: "32 wickets in local tournaments, economy 3.2",
+                verified: true,
+                academy: "Elite Cricket Performance Center",
+                image: "🏏",
+                recentUpdate: "Started training with former India cricketer!",
+                daysLeft: 60
+            }
+        ];
+
+        // Icons as React components
+        const StatsIcon = () => (
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+        );
+
+        const VideoIcon = () => (
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+        );
+
+        const TrophyIcon = () => (
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            </svg>
+        );
+
+        const MapIcon = () => (
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+        );
+
+        const HeartIcon = () => (
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+        );
+
+        const SearchIcon = () => (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+        );
+
+        const FilterIcon = () => (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+        );
+
+        const CheckIcon = () => (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+        );
+
+        const StarIcon = ({ filled }) => (
+            <svg className={`w-5 h-5 ${filled ? 'text-yellow-400 fill-current' : 'text-gray-300'}`} viewBox="0 0 24 24">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+        );
+
+        // Additional SVG Icon Components
+        const CricketIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M17 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" />
+            </svg>
+        );
+
+        const TrophyIcon2 = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1h18V7c0-1.1-.9-2-2-2zM9 17.5c0 .83.67 1.5 1.5 1.5h3c.83 0 1.5-.67 1.5-1.5v-4h-6v4zm10-7H5v7c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2v-7z" />
+            </svg>
+        );
+
+        const AIIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z" />
+            </svg>
+        );
+
+        const VideoIcon2 = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+            </svg>
+        );
+
+        const MapIcon2 = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z" />
+            </svg>
+        );
+
+        const HeartIcon2 = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+        );
+
+        const TargetIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5-1.5.67-1.5 1.5.67 1.5 1.5 1.5z" />
+            </svg>
+        );
+
+        const PlayIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+            </svg>
+        );
+
+        const LoaderIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={`${size} animate-spin`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+        );
+
+        const StatsIcon2 = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z" />
+            </svg>
+        );
+
+        const FireIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2s-4 5-4 9c0 3.31 1.79 6 4 6s4-2.69 4-6c0-4-4-9-4-9z" />
+            </svg>
+        );
+
+        const ShieldIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
+            </svg>
+        );
+
+        const GlowingStarIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+        );
+
+        const MoneyIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-13c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z" />
+            </svg>
+        );
+
+        const PeopleIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.89 1.97 1.74 1.97 2.95V19h6v-2.5c0-2.33-2.96-3.5-5-3.5z" />
+            </svg>
+        );
+
+        const AcademyIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 7V3H8c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm7 0v4c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2zm-7 10v4c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2z" />
+            </svg>
+        );
+
+        const GiftIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M20 6h-2.18c.11-.9.3-1.73.62-2.5H12h0V3.5c0-.83-.67-1.5-1.5-1.5S9 2.67 9 3.5v.5H4.56C4.88 4.27 5.07 5.1 5.18 6H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-5 10c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z" />
+            </svg>
+        );
+
+        const EyeIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+            </svg>
+        );
+
+        const ClockIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+            </svg>
+        );
+
+        const ChartIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z" />
+            </svg>
+        );
+
+        const GlobeIcon = ({ size = 'w-6 h-6' }) => (
+            <svg className={size} fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+            </svg>
+        );
+
+        // Shot icon mapper
+        const getShotIcon = (shotName, size = 'w-6 h-6') => {
+            const iconMap = {
+                "Cover Drive": <span className="text-4xl">🏏</span>,
+                "Pull Shot": <span className="text-4xl">💪</span>,
+                "Drive": <span className="text-4xl">🔥</span>,
+                "Defense": <span className="text-4xl">🛡️</span>,
+                "Cut Shot": <span className="text-4xl">✂️</span>,
+                "Sweep": <span className="text-4xl">🧹</span>,
+                "Yorker": <span className="text-4xl">⚡</span>,
+                "Bouncer": <span className="text-4xl">🔥</span>,
+            };
+            return iconMap[shotName] || <span className="text-4xl">🎯</span>;
+        };
+
+        // Emoji to SVG Icon converter
+        const EmojiToIcon = ({ emoji, size = 'w-6 h-6', className = '' }) => {
+            const iconMap = {
+                '🏏': <CricketIcon size={size} />,
+                '🤖': <AIIcon size={size} />,
+                '🎥': <VideoIcon2 size={size} />,
+                '📹': <VideoIcon2 size={size} />,
+                '🏆': <TrophyIcon2 size={size} />,
+                '❤️': <HeartIcon2 size={size} />,
+                '📍': <MapIcon2 size={size} />,
+                '🎬': <PlayIcon size={size} />,
+                '🔄': <LoaderIcon size={size} />,
+                '🎯': <TargetIcon size={size} />,
+                '💪': <svg className={size} fill="currentColor" viewBox="0 0 24 24"><path d="M15 14c-1.66 0-3 1.34-3 3v4h-2v-4c0-2.76 2.24-5 5-5 1.66 0 3-1.34 3-3V4h2v6c0 2.76-2.24 5-5 5z" /></svg>,
+                '⚡': <FireIcon size={size} />,
+                '🛡️': <ShieldIcon size={size} />,
+                '✂️': <svg className={size} fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z" /></svg>,
+                '🔥': <FireIcon size={size} />,
+                '📊': <ChartIcon size={size} />,
+                '💰': <MoneyIcon size={size} />,
+                '👥': <PeopleIcon size={size} />,
+                '🏫': <AcademyIcon size={size} />,
+                '💝': <GiftIcon size={size} />,
+                '⭐': <GlowingStarIcon size={size} />,
+                '👁️': <EyeIcon size={size} />,
+                '⏱️': <ClockIcon size={size} />,
+                '🌍': <GlobeIcon size={size} />,
+                '✅': <CheckIcon />,
+            };
+            return iconMap[emoji] || <span className={className}>{emoji}</span>;
+        };
+        function App() {
+            // Add your logo URL here
+            const logoUrl = "https://png.pngtree.com/png-clipart/20240718/original/pngtree-cricket-logo-player-bat-boll-and-stump-png-image_15581859.png";
+            
+            const [activeTab, setActiveTab] = useState('stats');
+            const [selectedFormat, setSelectedFormat] = useState('odi');
+            const [selectedPlayer1, setSelectedPlayer1] = useState(PLAYERS_DATA[0]);
+            const [selectedPlayer2, setSelectedPlayer2] = useState(PLAYERS_DATA[1]);
+            const [videoFilter, setVideoFilter] = useState('all');
+            const [searchQuery, setSearchQuery] = useState('');
+            const [darkMode, setDarkMode] = useState(false);
+
+            useEffect(() => {
+                document.body.classList.toggle('dark', darkMode);
+            }, [darkMode]);
+
+            return (
+                <DarkModeContext.Provider value={darkMode}>
+                <div className={`min-h-screen ${darkMode ? 'bg-gray-950' : 'bg-gray-50'}`}>
+                    {/* Header */}
+                    <header className="gradient-cricket text-white shadow-2xl">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+                            {/* Top row: title + dark toggle */}
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold flex items-center gap-2 leading-tight">
+                                        {logoUrl ? (
+                                            <img src={logoUrl} alt="CricPix Logo" className="h-8 w-8 sm:h-10 sm:w-10 object-contain" />
+                                        ) : (
+                                            <CricketIcon size="w-8 h-8" />
+                                        )}
+                                        <span>Cricpix_stats</span>
+                                    </h1>
+                                    <p className="text-blue-100 mt-1 text-xs sm:text-base hidden sm:block">From Statistics to Stardom - All-in-One Cricket Ecosystem</p>
+                                </div>
+                                {/* Dark mode toggle — always visible, compact */}
+                                <button
+                                    className={`dark-toggle flex-shrink-0 ${darkMode ? 'active' : ''}`}
+                                    onClick={() => setDarkMode(d => !d)}
+                                    aria-label="Toggle dark mode"
+                                    title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                                />
+                            </div>
+                            {/* Bottom row: subtitle on mobile + DTIL badge */}
+                            <div className="flex items-center justify-between mt-3 gap-2">
+                                <p className="text-blue-100 text-xs sm:hidden leading-snug">From Statistics to Stardom · All-in-One Cricket Ecosystem</p>
+                                <div className="bg-white bg-opacity-20 backdrop-blur-sm rounded-lg px-3 py-1.5 flex-shrink-0 ml-auto">
+                                    <p className="text-xs font-semibold leading-tight">DTIL Project Demo</p>
+                                    <p className="text-xs text-blue-200 hidden sm:block">Design Thinking & Idea Lab</p>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Navigation */}
+                    <nav className={`${darkMode ? 'bg-gray-900 shadow-gray-800' : 'bg-white'} shadow-md sticky top-0 z-40`}>
+                        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                            {/* Mobile: icon+label buttons */}
+                            <div className="grid grid-cols-6 sm:hidden py-2 gap-1">
+                                {[
+                                    { id: 'ipl',        icon: <>🏏</>, label: 'IPL' },
+                                    { id: 'stats',      icon: <StatsIcon />,  label: 'Stats' },
+                                    { id: 'aishots',    icon: <AIIcon />,           label: 'AI Shot' },
+                                    { id: 'videos',     icon: <VideoIcon />,  label: 'Videos' },
+                                    { id: 'academies',  icon: <MapIcon />,    label: 'Acad.' },
+                                    { id: 'fundraiser', icon: <HeartIcon />,  label: 'Support' },
+                                ].map(tab => (
+                                    <button
+                                        key={tab.id}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`flex flex-col items-center justify-center py-2 px-0.5 rounded-lg transition-all text-center ${
+                                            activeTab === tab.id
+                                                ? tab.id === 'ipl' ? 'bg-gradient-to-b from-orange-500 to-yellow-400 text-white' : 'bg-blue-600 text-white'
+                                                : darkMode ? 'text-gray-400 hover:bg-gray-800' : 'text-gray-500 hover:bg-gray-100'
+                                        }`}
+                                    >
+                                        <span className="mb-0.5 text-base">{tab.icon}</span>
+                                        <span className="text-xs font-medium leading-tight">{tab.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                            {/* Desktop: original pill-style tabs */}
+                            <div className="hidden sm:flex space-x-1 overflow-x-auto py-4">
+                                <TabButton 
+                                    active={activeTab === 'ipl'} 
+                                    onClick={() => setActiveTab('ipl')}
+                                    icon={<>🏏</>}
+                                    label="IPL"
+                                    badge="2025"
+                                    accent="orange"
+                                />
+                                <TabButton 
+                                    active={activeTab === 'stats'} 
+                                    onClick={() => setActiveTab('stats')}
+                                    icon={<StatsIcon />}
+                                    label="Player Statistics"
+                                    badge="Live"
+                                />
+                                <TabButton 
+                                    active={activeTab === 'aishots'} 
+                                    onClick={() => setActiveTab('aishots')}
+                                    icon={<AIIcon />}
+                                    label="AI Shot Analysis"
+                                    badge="NEW"
+                                    accent="purple"
+                                />
+                                <TabButton 
+                                    active={activeTab === 'videos'} 
+                                    onClick={() => setActiveTab('videos')}
+                                    icon={<VideoIcon />}
+                                    label="Training Videos"
+                                    badge={`${TRAINING_VIDEOS.length} Videos`}
+                                />
+                                <TabButton 
+                                    active={activeTab === 'academies'} 
+                                    onClick={() => setActiveTab('academies')}
+                                    icon={<MapIcon />}
+                                    label="Find Academies"
+                                    badge={`${CRICKET_ACADEMIES.length} Near You`}
+                                />
+                                <TabButton 
+                                    active={activeTab === 'fundraiser'} 
+                                    onClick={() => setActiveTab('fundraiser')}
+                                    icon={<HeartIcon />}
+                                    label="Support Talent"
+                                    badge="Social Impact"
+                                />
+                            </div>
+                        </div>
+                    </nav>
+
+                    {/* Main Content */}
+                    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        {activeTab === 'ipl'       && <IPLModule />}
+                        {activeTab === 'stats'     && <StatsModule selectedFormat={selectedFormat} setSelectedFormat={setSelectedFormat} selectedPlayer1={selectedPlayer1} setSelectedPlayer1={setSelectedPlayer1} selectedPlayer2={selectedPlayer2} setSelectedPlayer2={setSelectedPlayer2} />}
+                        {activeTab === 'aishots'   && <ShotAnalysisModule />}
+                        {activeTab === 'videos'    && <VideosModule videoFilter={videoFilter} setVideoFilter={setVideoFilter} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />}
+                        {activeTab === 'matches'   && <MatchesModule />}
+                        {activeTab === 'academies' && <AcademiesModule />}
+                        {activeTab === 'fundraiser'&& <FundraiserModule />}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-gray-900 text-white mt-20 py-12">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+                                <div>
+                                    <h3 className="font-bold text-xl mb-4">Platform Modules</h3>
+                                    <ul className="space-y-2 text-gray-300 text-sm">
+                                        <li className="flex items-center gap-2"><CheckIcon /> Player Statistics Dashboard</li>
+                                        <li className="flex items-center gap-2"><CheckIcon /> Training Video Library</li>
+                                        <li className="flex items-center gap-2"><CheckIcon /> Historic Match Archive</li>
+                                        <li className="flex items-center gap-2"><CheckIcon /> Academy Finder</li>
+                                        <li className="flex items-center gap-2"><CheckIcon /> Talent Support System</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-xl mb-4">Design Principles</h3>
+                                    <ul className="space-y-2 text-gray-300 text-sm">
+                                        <li className="flex items-center gap-2"><TargetIcon size="w-4 h-4" /> Empathy-Driven</li>
+                                        <li className="flex items-center gap-2"><GlobeIcon size="w-4 h-4" /> Human-Centered</li>
+                                        <li className="flex items-center gap-2"><svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M13 2H7c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V9l-7-7zm4 18H7V4h5v5h5v11z"/></svg> Accessible Design</li>
+                                        <li className="flex items-center gap-2"><HeartIcon2 size="w-4 h-4" /> Social Impact Focus</li>
+                                        <li className="flex items-center gap-2"><ChartIcon size="w-4 h-4" /> Data-Driven Insights</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-xl mb-4">Expected Impact</h3>
+                                    <ul className="space-y-2 text-gray-300 text-sm">
+                                        <li className="flex items-center gap-2"><svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18 10 11.41l4 4 6.3-6.29L22 12v-6z"/></svg> 1000+ cricketers supported</li>
+                                        <li className="flex items-center gap-2"><MoneyIcon size="w-4 h-4" /> ₹5 crore fundraising (Year 1)</li>
+                                        <li className="flex items-center gap-2"><AcademyIcon size="w-4 h-4" /> 500+ academies connected</li>
+                                        <li className="flex items-center gap-2"><VideoIcon2 size="w-4 h-4" /> 5000+ daily video views</li>
+                                        <li className="flex items-center gap-2"><GlowingStarIcon size="w-4 h-4" /> 40% better skill development</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-xl mb-4">Target Users</h3>
+                                    <ul className="space-y-2 text-gray-300 text-sm">
+                                        <li className="flex items-center gap-2"><svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> Aspiring Cricketers</li>
+                                        <li className="flex items-center gap-2"><svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> Cricket Coaches</li>
+                                        <li className="flex items-center gap-2"><ChartIcon size="w-4 h-4" /> Sports Analysts</li>
+                                        <li className="flex items-center gap-2"><PeopleIcon size="w-4 h-4" /> Parents of Young Players</li>
+                                        <li className="flex items-center gap-2"><GiftIcon size="w-4 h-4" /> Social Impact Donors</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div className="border-t border-gray-700 mt-8 pt-8 text-center">
+                                <p className="text-gray-400 text-sm">
+                                    Cricket Statistics & Development Platform • DTIL Project 2026 • Democratizing Cricket Development
+                                </p>
+                                <p className="text-gray-500 text-xs mt-2">
+                                    "No talented cricketer left behind due to financial constraints"
+                                </p>
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            </DarkModeContext.Provider>
+            );
+        }
+
+        // Tab Button Component
+        function TabButton({ active, onClick, icon, label, badge, accent }) {
+            const darkMode = useContext(DarkModeContext);
+            const activeClass = accent === 'orange'
+                ? 'bg-gradient-to-r from-orange-500 to-yellow-400 text-white shadow-lg'
+                : 'bg-blue-600 text-white shadow-lg';
+            return (
+                <button
+                    onClick={onClick}
+                    className={`flex items-center px-6 py-3 rounded-lg font-medium text-sm transition-all whitespace-nowrap ${
+                        active
+                            ? activeClass
+                            : darkMode ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                >
+                    <span className="mr-2">{icon}</span>
+                    <span>{label}</span>
+                    {badge && (
+                        <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${
+                            active
+                                ? accent === 'orange' ? 'bg-orange-600 text-white' : 'bg-blue-500'
+                                : darkMode ? 'bg-blue-900 text-blue-300' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                            {badge}
+                        </span>
+                    )}
+                </button>
+            );
+        }
+
+        // Module 1: Stats Module
+        function StatsModule({ selectedFormat, setSelectedFormat, selectedPlayer1, setSelectedPlayer1, selectedPlayer2, setSelectedPlayer2 }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Player Statistics Dashboard</h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Compare players across formats with comprehensive statistics and visual analysis</p>
+                    </div>
+
+                    {/* Format Selector */}
+                    <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-md p-6 mb-6`}>
+                        <label className={`block text-sm font-semibold mb-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Select Format</label>
+                        <div className="flex flex-wrap gap-3">
+                            <FormatButton active={selectedFormat === 'ipl'}  onClick={() => setSelectedFormat('ipl')}  label="IPL" accent="orange" />
+                            <FormatButton active={selectedFormat === 't20'}  onClick={() => setSelectedFormat('t20')}  label="T20" />
+                            <FormatButton active={selectedFormat === 'odi'}  onClick={() => setSelectedFormat('odi')}  label="ODI" />
+                            <FormatButton active={selectedFormat === 'test'} onClick={() => setSelectedFormat('test')} label="Test" />
+                        </div>
+                    </div>
+
+                    {/* Player Selectors */}
+                    <div className="grid md:grid-cols-2 gap-6 mb-8">
+                        <PlayerSelector 
+                            title="Player 1" 
+                            players={PLAYERS_DATA} 
+                            selected={selectedPlayer1} 
+                            onSelect={setSelectedPlayer1}
+                        />
+                        <PlayerSelector 
+                            title="Player 2" 
+                            players={PLAYERS_DATA} 
+                            selected={selectedPlayer2} 
+                            onSelect={setSelectedPlayer2}
+                        />
+                    </div>
+
+                    {/* Stats Comparison */}
+                    <div className="grid md:grid-cols-2 gap-6">
+                        <PlayerStatsCard player={selectedPlayer1} format={selectedFormat} />
+                        <PlayerStatsCard player={selectedPlayer2} format={selectedFormat} />
+                    </div>
+
+                    {/* All Players Overview */}
+                    <div className="mt-12">
+                        <h3 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-900'}`}>All Players - {selectedFormat.toUpperCase()} Format</h3>
+                        <div className="grid md:grid-cols-3 lg:grid-cols-5 gap-4">
+                            {PLAYERS_DATA.map(player => (
+                                <PlayerMiniCard key={player.id} player={player} format={selectedFormat} />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function FormatButton({ active, onClick, label, accent }) {
+            const darkMode = useContext(DarkModeContext);
+            const activeClass = accent === 'orange'
+                ? 'bg-gradient-to-r from-orange-500 to-yellow-400 text-white shadow-lg transform scale-105'
+                : 'bg-blue-600 text-white shadow-lg transform scale-105';
+            return (
+                <button
+                    onClick={onClick}
+                    className={`px-6 py-3 rounded-lg font-semibold transition-all ${
+                        active
+                            ? activeClass
+                            : darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                >
+                    {label}
+                </button>
+            );
+        }
+
+        function PlayerSelector({ title, players, selected, onSelect }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-md p-6`}>
+                    <label className={`block text-sm font-semibold mb-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{title}</label>
+                    <select
+                        value={selected.id}
+                        onChange={(e) => onSelect(players.find(p => p.id === parseInt(e.target.value)))}
+                        className={`w-full border-2 rounded-lg px-4 py-3 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    >
+                        {players.map(player => (
+                            <option key={player.id} value={player.id}>
+                                {player.name} ({player.country}) - {player.role}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            );
+        }
+
+        function PlayerStatsCard({ player, format }) {
+            const darkMode = useContext(DarkModeContext);
+            const stats = player.stats[format];
+            const isBatsman = player.role === "Batsman";
+            const isIPL = format === 'ipl';
+            
+            return (
+                <div className={`${darkMode ? 'bg-gradient-to-br from-blue-950 to-gray-900 border-blue-900' : isIPL ? 'bg-gradient-to-br from-orange-50 to-yellow-50 border-orange-200' : 'bg-gradient-to-br from-blue-50 to-white border-blue-100'} rounded-xl shadow-lg p-8 card-hover border-2`}>
+                    <div className="flex items-center mb-6">
+                        <div className="text-5xl mr-4">{player.image}</div>
+                        <div>
+                            <h3 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{player.name}</h3>
+                            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>{player.country} • {player.role}</p>
+                            {isIPL && stats.team && stats.team !== '—' && (
+                                <span className="inline-block mt-1 bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-full">🏏 {stats.team}</span>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        {isIPL ? (
+                            isBatsman ? (
+                                <>
+                                    <StatRow label="Matches" value={stats.matches} />
+                                    <StatRow label="Runs" value={stats.runs} highlight />
+                                    <StatRow label="Average" value={stats.avg} highlight />
+                                    <StatRow label="Strike Rate" value={stats.sr} />
+                                    <StatRow label="Fifties" value={stats.fifties} />
+                                    <StatRow label="Titles Won" value={stats.titles} />
+                                </>
+                            ) : (
+                                <>
+                                    <StatRow label="Matches" value={stats.matches} />
+                                    <StatRow label="Wickets" value={stats.wickets} highlight />
+                                    <StatRow label="Average" value={stats.avg} highlight />
+                                    <StatRow label="Economy" value={stats.economy} />
+                                    <StatRow label="Strike Rate" value={stats.sr} />
+                                    <StatRow label="Titles Won" value={stats.titles} />
+                                </>
+                            )
+                        ) : isBatsman ? (
+                            <>
+                                <StatRow label="Matches" value={stats.matches} />
+                                <StatRow label="Runs" value={stats.runs} highlight />
+                                <StatRow label="Average" value={stats.avg} highlight />
+                                <StatRow label="Centuries" value={stats.hundreds} />
+                                <StatRow label="Half-Centuries" value={stats.fifties} />
+                            </>
+                        ) : (
+                            <>
+                                <StatRow label="Matches" value={stats.matches} />
+                                <StatRow label="Wickets" value={stats.wickets} highlight />
+                                <StatRow label="Average" value={stats.avg} highlight />
+                                <StatRow label="Economy" value={stats.economy} />
+                                <StatRow label="5-Wicket Hauls" value={stats.fiveWickets} />
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function StatRow({ label, value, highlight }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`flex justify-between items-center p-3 rounded-lg ${
+                    highlight
+                        ? darkMode ? 'bg-blue-900 font-semibold' : 'bg-blue-100 font-semibold'
+                        : darkMode ? 'bg-gray-800' : 'bg-white'
+                }`}>
+                    <span className={darkMode ? 'text-gray-300' : 'text-gray-700'}>{label}</span>
+                    <span className={`text-lg ${highlight ? 'text-blue-400' : darkMode ? 'text-white' : 'text-gray-900'}`}>
+                        {value}
+                    </span>
+                </div>
+            );
+        }
+
+        function PlayerMiniCard({ player, format }) {
+            const darkMode = useContext(DarkModeContext);
+            const stats = player.stats[format];
+            const isBatsman = player.role === "Batsman";
+            const isIPL = format === 'ipl';
+            
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : isIPL ? 'bg-gradient-to-br from-orange-50 to-yellow-50' : 'bg-white'} rounded-lg shadow-md p-4 card-hover`}>
+                    <div className="text-3xl mb-2 text-center">{player.image}</div>
+                    <h4 className={`font-semibold text-sm text-center mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{player.name}</h4>
+                    {isIPL && stats.team && stats.team !== '—' ? (
+                        <p className="text-xs text-center font-bold text-orange-600 mb-2">{stats.team}</p>
+                    ) : (
+                        <p className={`text-xs text-center mb-3 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{player.country}</p>
+                    )}
+                    <div className="space-y-1 text-xs">
+                        {isBatsman ? (
+                            <>
+                                <div className="flex justify-between">
+                                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>{isIPL ? 'Runs:' : 'Runs:'}</span>
+                                    <span className="font-semibold text-orange-500">{stats.runs}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Avg:</span>
+                                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats.avg}</span>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="flex justify-between">
+                                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Wkts:</span>
+                                    <span className="font-semibold text-orange-500">{stats.wickets}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Eco:</span>
+                                    <span className={`font-semibold ${darkMode ? 'text-white' : ''}`}>{stats.economy}</span>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // Module 2.5: AI Shot Analysis
+        function ShotAnalysisModule() {
+            const darkMode = useContext(DarkModeContext);
+            const [uploadedFile, setUploadedFile] = useState(null);
+            const [videoPreviewURL, setVideoPreviewURL] = useState(null);
+            const [analyzing, setAnalyzing] = useState(false);
+            const [analysisStage, setAnalysisStage] = useState(0); // 0 = Detecting, 1 = Tracking, 2 = Generating
+            const [analysisResult, setAnalysisResult] = useState(null);
+            const fileInputRef = useRef(null);
+
+            // Memory leak prevention - cleanup URL.createObjectURL
+            useEffect(() => {
+                return () => {
+                    if (videoPreviewURL) {
+                        URL.revokeObjectURL(videoPreviewURL);
+                    }
+                };
+            }, [videoPreviewURL]);
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file && file.type.startsWith('video/')) {
+                    setUploadedFile(file.name);
+                    // Create video preview URL
+                    const previewURL = URL.createObjectURL(file);
+                    setVideoPreviewURL(previewURL);
+                    setAnalysisResult(null); // Clear previous results
+                }
+            };
+
+            const startAnalysis = () => {
+                if (!uploadedFile) return;
+                
+                setAnalyzing(true);
+                setAnalysisResult(null);
+                
+                // Multi-stage analysis for realism
+                const stages = [
+                    { stage: 0, duration: 800 },  // Detecting frames...
+                    { stage: 1, duration: 800 },  // Tracking motion...
+                    { stage: 2, duration: 900 }   // Generating feedback...
+                ];
+                
+                stages.forEach(({ stage, duration }) => {
+                    setTimeout(() => setAnalysisStage(stage), 
+                        stages.slice(0, stage).reduce((sum, s) => sum + s.duration, 0)
+                    );
+                });
+
+                // Simulate analysis time (2.5 seconds total)
+                setTimeout(() => {
+                    const randomShot = SHOT_TYPES[Math.floor(Math.random() * SHOT_TYPES.length)];
+                    const feedbackCount = Math.floor(Math.random() * 2) + 2;
+                    const feedback = [];
+                    const shuffled = [...SHOT_FEEDBACK].sort(() => Math.random() - 0.5);
+                    
+                    for (let i = 0; i < feedbackCount; i++) {
+                        feedback.push(shuffled[i]);
+                    }
+
+                    setAnalysisResult({
+                        shotType: randomShot,
+                        confidence: (Math.random() * 20 + 80).toFixed(1),
+                        feedback: feedback,
+                        overallScore: (Math.random() * 30 + 65).toFixed(0),
+                        timestamp: new Date().toLocaleTimeString()
+                    });
+                    setAnalyzing(false);
+                    setAnalysisStage(0);
+                }, 2500);
+            };
+
+            const handleNewAnalysis = () => {
+                setUploadedFile(null);
+                setVideoPreviewURL(null);
+                setAnalysisResult(null);
+                setAnalysisStage(0);
+            };
+
+            // Get color based on confidence level
+            const getConfidenceColor = (confidence) => {
+                const conf = parseFloat(confidence);
+                if (conf >= 90) return { text: 'text-green-500', bg: 'bg-green-500', label: '🟢 Excellent' };
+                if (conf >= 70) return { text: 'text-yellow-500', bg: 'bg-yellow-500', label: '🟡 Good' };
+                return { text: 'text-red-500', bg: 'bg-red-500', label: '🔴 Fair' };
+            };
+
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'} flex items-center gap-3`}>
+                            <span className="text-3xl">🤖</span>
+                            AI Shot Analysis
+                        </h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                            Upload your batting or bowling video to get AI-powered technique feedback and shot analysis
+                        </p>
+                    </div>
+
+                    {/* Hero Section */}
+                    <div className={`rounded-2xl shadow-lg p-8 mb-8 ${
+                        darkMode 
+                            ? 'bg-gradient-to-r from-purple-950 to-blue-950' 
+                            : 'bg-gradient-to-r from-purple-100 to-blue-100'
+                    }`}>
+                        <div className="text-center">
+                            <div className="flex justify-center mb-4">
+                                <span className="text-6xl">🎬</span>
+                            </div>
+                            <h3 className={`text-2xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                Analyze Your Cricket Technique
+                            </h3>
+                            <p className={`mb-6 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                Get instant feedback on shot selection, timing, foot positioning, and more
+                            </p>
+                            <div className="grid md:grid-cols-3 gap-4 max-w-2xl mx-auto text-sm">
+                                <div className={`p-3 rounded-lg ${darkMode ? 'bg-purple-900' : 'bg-white'}`}>
+                                    <div className="flex justify-center mb-1">
+                                        <span className="text-3xl">🔥</span>
+                                    </div>
+                                    <p className={`font-semibold ${darkMode ? 'text-purple-200' : 'text-purple-700'}`}>Instant Analysis</p>
+                                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Within seconds</p>
+                                </div>
+                                <div className={`p-3 rounded-lg ${darkMode ? 'bg-purple-900' : 'bg-white'}`}>
+                                    <div className="flex justify-center mb-1">
+                                        <span className="text-3xl">🎯</span>
+                                    </div>
+                                    <p className={`font-semibold ${darkMode ? 'text-purple-200' : 'text-purple-700'}`}>Shot Detection</p>
+                                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>8+ shot types</p>
+                                </div>
+                                <div className={`p-3 rounded-lg ${darkMode ? 'bg-purple-900' : 'bg-white'}`}>
+                                    <div className="flex justify-center mb-1">
+                                        <span className="text-3xl">✅</span>
+                                    </div>
+                                    <p className={`font-semibold ${darkMode ? 'text-purple-200' : 'text-purple-700'}`}>Smart Feedback</p>
+                                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Actionable tips</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        {/* Upload Section */}
+                        <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg overflow-hidden`}>
+                            <div className="p-8">
+                                <h3 className={`text-xl font-bold mb-6 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                    <span className="text-2xl">🎥</span>
+                                    Upload Video
+                                </h3>
+                                
+                                {analyzing ? (
+                                    <div className="py-12 text-center">
+                                        <div className="inline-block">
+                                            <div className="animate-spin">
+                                                <span className="text-5xl">⚙️</span>
+                                            </div>
+                                        </div>
+                                        <h4 className={`text-lg font-semibold mt-4 flex items-center justify-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                            {analysisStage === 0 && <><span>▶️</span> Detecting frames...</>}
+                                            {analysisStage === 1 && <><span>📍</span> Tracking motion...</>}
+                                            {analysisStage === 2 && <><span>✅</span> Generating feedback...</>}
+                                        </h4>
+                                        <p className={`text-sm mt-2 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                            Processing your video {uploadedFile}
+                                        </p>
+                                        <div className="mt-4 bg-gradient-to-r from-purple-500 to-blue-500 h-1 rounded-full overflow-hidden">
+                                            <div 
+                                                className="bg-white h-full animate-pulse transition-all duration-300"
+                                                style={{width: `${30 + (analysisStage * 25)}%`}}
+                                            ></div>
+                                        </div>
+                                    </div>
+                                ) : videoPreviewURL ? (
+                                    <div className="space-y-4">
+                                        <h4 className={`font-semibold mb-2 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                            <span className="text-lg">🎥</span>
+                                            Preview
+                                        </h4>
+                                        <video
+                                            src={videoPreviewURL}
+                                            controls
+                                            className="w-full rounded-lg bg-black"
+                                            style={{maxHeight: '280px'}}
+                                        />
+                                        <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                            File: {uploadedFile}
+                                        </p>
+                                        
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={startAnalysis}
+                                                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center gap-2"
+                                            >
+                                                <span>▶️</span>
+                                                Analyze Now
+                                            </button>
+                                            <button
+                                                onClick={() => fileInputRef.current?.click()}
+                                                className={`flex-1 ${darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-200' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'} font-semibold py-3 rounded-lg transition-colors flex items-center justify-center gap-2`}
+                                            >
+                                                <span>➕</span>
+                                                Change
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : analysisResult ? (
+                                    <div className="space-y-4">
+                                        <div className={`p-4 rounded-lg ${darkMode ? 'bg-green-900 border-green-700' : 'bg-green-50 border-green-300'} border-2 flex items-center gap-3`}>
+                                            <span className="text-2xl">✅</span>
+                                            <div>
+                                                <p className={`text-sm font-semibold ${darkMode ? 'text-green-200' : 'text-green-700'}`}>
+                                                    Analysis Complete
+                                                </p>
+                                                <p className={`text-xs mt-1 ${darkMode ? 'text-green-300' : 'text-green-600'}`}>
+                                                    {uploadedFile} • {analysisResult.timestamp}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        
+                                        <button
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center gap-2"
+                                        >
+                                            <span>🎥</span>
+                                            Analyze Another Video
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <div
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+                                                darkMode
+                                                    ? 'border-gray-600 hover:border-purple-500 hover:bg-gray-700'
+                                                    : 'border-gray-300 hover:border-purple-500 hover:bg-purple-50'
+                                            }`}
+                                        >
+                                            <input
+                                                ref={fileInputRef}
+                                                type="file"
+                                                accept="video/*"
+                                                onChange={handleFileUpload}
+                                                className="hidden"
+                                            />
+                                            <div className="flex justify-center mb-3">
+                                                <span className="text-6xl">🎥</span>
+                                            </div>
+                                            <p className={`font-semibold mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                                Click to upload or drag & drop
+                                            </p>
+                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                                MP4, MOV, WebM (Max 100MB)
+                                            </p>
+                                        </div>
+                                        
+                                        <div className={`mt-6 p-4 rounded-lg ${darkMode ? 'bg-blue-900 border-blue-700' : 'bg-blue-50 border-blue-300'} border`}>
+                                            <p className={`text-sm font-semibold mb-2 flex items-center gap-2 ${darkMode ? 'text-blue-200' : 'text-blue-700'}`}>
+                                                <span>ℹ️</span>
+                                                Tips for Best Results
+                                            </p>
+                                            <ul className={`text-xs space-y-1 ${darkMode ? 'text-blue-300' : 'text-blue-600'}`}>
+                                                <li>• Shoot video from side angle (90°)</li>
+                                                <li>• Ensure good lighting and clarity</li>
+                                                <li>• Show complete shot motion (20-30s)</li>
+                                                <li>• Include approach and follow-through</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Analysis Results Section */}
+                        <div>
+                            {analysisResult ? (
+                                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg overflow-hidden`}>
+                                    <div className="p-8">
+                                        <h3 className={`text-xl font-bold mb-6 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                            <span className="text-2xl">📊</span>
+                                            Analysis Results
+                                        </h3>
+
+                                        {/* Shot Type */}
+                                        <div className={`p-6 rounded-xl mb-6 ${
+                                            darkMode
+                                                ? 'bg-gradient-to-r from-purple-900 to-blue-900'
+                                                : 'bg-gradient-to-r from-purple-50 to-blue-50'
+                                        }`}>
+                                            <div className="flex items-center justify-between">
+                                                <div>
+                                                    <p className={`text-sm uppercase tracking-wider ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                                        Detected Shot
+                                                    </p>
+                                                    <h4 className={`text-3xl font-bold mt-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                                        {analysisResult.shotType.name}
+                                                    </h4>
+                                                </div>
+                                                <div>
+                                                    {getShotIcon(analysisResult.shotType.name, 'w-16 h-16')}
+                                                </div>
+                                            </div>
+                                            <p className={`text-xs mt-3 flex items-center gap-2 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                                <span>📊</span>
+                                                {analysisResult.shotType.description}
+                                            </p>
+                                        </div>
+
+                                        {/* Confidence & Score */}
+                                        <div className="grid grid-cols-2 gap-4 mb-6">
+                                            <div className={`p-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                                                <div className="flex items-center justify-between">
+                                                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Confidence</p>
+                                                    <span className={`text-xs font-semibold ${getConfidenceColor(analysisResult.confidence).text}`}>
+                                                        {getConfidenceColor(analysisResult.confidence).label}
+                                                    </span>
+                                                </div>
+                                                <p className={`text-2xl font-bold mt-1 ${getConfidenceColor(analysisResult.confidence).text}`}>
+                                                    {analysisResult.confidence}%
+                                                </p>
+                                                <div className={`mt-2 h-2 rounded-full ${darkMode ? 'bg-gray-600' : 'bg-gray-200'}`}>
+                                                    <div
+                                                        className={`h-2 rounded-full ${getConfidenceColor(analysisResult.confidence).bg}`}
+                                                        style={{width: `${analysisResult.confidence}%`}}
+                                                    ></div>
+                                                </div>
+                                                <p className={`text-xs mt-2 ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    <span>📊</span>
+                                                    Based on pose matching with professional datasets
+                                                </p>
+                                            </div>
+                                            <div className={`p-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                                                <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Overall Score</p>
+                                                <p className="text-2xl font-bold text-orange-500 mt-1">
+                                                    {analysisResult.overallScore}/100
+                                                </p>
+                                                <div className={`mt-2 h-2 rounded-full ${darkMode ? 'bg-gray-600' : 'bg-gray-200'}`}>
+                                                    <div
+                                                        className="bg-orange-500 h-2 rounded-full"
+                                                        style={{width: `${analysisResult.overallScore}%`}}
+                                                    ></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Feedback */}
+                                        <div>
+                                            <h4 className={`font-bold mb-3 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                                <span>💬</span>
+                                                Feedback & Suggestions
+                                            </h4>
+                                            <div className="space-y-2">
+                                                {analysisResult.feedback.map((fb, idx) => (
+                                                    <div
+                                                        key={idx}
+                                                        className={`p-3 rounded-lg border-l-4 ${
+                                                            fb.type === 'positive'
+                                                                ? darkMode
+                                                                    ? 'bg-green-900 border-green-600 text-green-200'
+                                                                    : 'bg-green-50 border-green-400 text-green-700'
+                                                                : darkMode
+                                                                    ? 'bg-yellow-900 border-yellow-600 text-yellow-200'
+                                                                    : 'bg-yellow-50 border-yellow-400 text-yellow-700'
+                                        }`}
+                                    >
+                                        <p className="text-sm font-semibold">{fb.issue}</p>
+                                        <p className="text-xs mt-1 opacity-80">{fb.details}</p>
+                                    </div>
+                                ))}
+                                </div>
+                                        </div>
+
+                                        <button
+                                            onClick={handleNewAnalysis}
+                                            className="w-full mt-6 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center gap-2"
+                                        >
+                                            <span>⚙️</span>
+                                            Analyze Again
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : !analyzing ? (
+                                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg p-8`}>
+                                    <h3 className={`text-xl font-bold mb-4 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                        About This Tool
+                                    </h3>
+                                    <div className="space-y-4 text-sm">
+                                        <div>
+                                            <p className={`font-semibold mb-1 flex items-center gap-2 ${darkMode ? 'text-blue-300' : 'text-blue-700'}`}>
+                                                <span>🎯</span>
+                                                What It Detects
+                                            </p>
+                                            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                                                Identifies shot types: Cover Drive, Pull, Defense, Cut, Sweep, Yorker, and more
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className={`font-semibold mb-1 flex items-center gap-2 ${darkMode ? 'text-blue-300' : 'text-blue-700'}`}>
+                                                <span>ℹ️</span>
+                                                Analysis Includes
+                                            </p>
+                                            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                                                Foot positioning, timing, balance, bat angle, follow-through, and technique improvements
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className={`font-semibold mb-1 flex items-center gap-2 ${darkMode ? 'text-blue-300' : 'text-blue-700'}`}>
+                                                <span>✅</span>
+                                                Improvements You'll Get
+                                            </p>
+                                            <ul className={`list-disc list-inside space-y-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                                <li>Better shot selection understanding</li>
+                                                <li>Corrected fundamental positions</li>
+                                                <li>Timing refinement feedback</li>
+                                                <li>Personalized coaching tips</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    {/* Shot Types Reference */}
+                    <div className="mt-12">
+                        <h3 className={`text-2xl font-bold mb-6 flex items-center gap-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                            <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+                            Supported Shot Types
+                        </h3>
+                        <div className="grid md:grid-cols-4 gap-4">
+                            {SHOT_TYPES.map((shot, idx) => (
+                                <div key={idx} className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow p-4`}>
+                                    <div className="flex justify-center mb-3">
+                                        {getShotIcon(shot.name, 'w-12 h-12')}
+                                    </div>
+                                    <h4 className={`font-bold text-center mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                        {shot.name}
+                                    </h4>
+                                    <p className={`text-xs text-center mb-2 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                        {shot.description}
+                                    </p>
+                                    <div className="text-center">
+                                        <span className={`text-xs px-2 py-1 rounded ${
+                                            shot.difficulty === 'Beginner'
+                                                ? darkMode ? 'bg-green-900 text-green-300' : 'bg-green-100 text-green-700'
+                                                : shot.difficulty === 'Intermediate'
+                                                    ? darkMode ? 'bg-yellow-900 text-yellow-300' : 'bg-yellow-100 text-yellow-700'
+                                                    : darkMode ? 'bg-red-900 text-red-300' : 'bg-red-100 text-red-700'
+                                        }`}>
+                                            {shot.difficulty}
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Module 3: Training Videos
+        function VideosModule({ videoFilter, setVideoFilter, searchQuery, setSearchQuery }) {
+            const darkMode = useContext(DarkModeContext);
+            const filteredVideos = TRAINING_VIDEOS.filter(video => {
+                const matchesFilter = videoFilter === 'all' || video.category.toLowerCase() === videoFilter;
+                const matchesSearch = video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                    video.shot.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                    video.player.toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesFilter && matchesSearch;
+            });
+
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Shot-Based Training Video Library</h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Master cricket techniques from world-class players with annotated video analysis</p>
+                    </div>
+
+                    {/* Search and Filter */}
+                    <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-md p-6 mb-8`}>
+                        <div className="grid md:grid-cols-2 gap-4">
+                            <div className="relative">
+                                <input
+                                    type="text"
+                                    placeholder="Search by shot, player, or technique..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className={`w-full pl-10 pr-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'border-gray-200'}`}
+                                />
+                                <div className="absolute left-3 top-3.5 text-gray-400">
+                                    <SearchIcon />
+                                </div>
+                            </div>
+                            <div className="flex space-x-2">
+                                <VideoFilterButton active={videoFilter === 'all'} onClick={() => setVideoFilter('all')} label="All Videos" />
+                                <VideoFilterButton active={videoFilter === 'batting'} onClick={() => setVideoFilter('batting')} label="Batting" />
+                                <VideoFilterButton active={videoFilter === 'bowling'} onClick={() => setVideoFilter('bowling')} label="Bowling" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Video Grid */}
+                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredVideos.map(video => (
+                            <VideoCard key={video.id} video={video} />
+                        ))}
+                    </div>
+
+                    {filteredVideos.length === 0 && (
+                        <div className="text-center py-16">
+                            <p className={`text-lg ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>No videos found matching your criteria</p>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function VideoFilterButton({ active, onClick, label }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <button
+                    onClick={onClick}
+                    className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
+                        active
+                            ? 'bg-green-600 text-white shadow-md'
+                            : darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                >
+                    {label}
+                </button>
+            );
+        }
+
+        function VideoCard({ video }) {
+            const darkMode = useContext(DarkModeContext);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const hasVideo = video.videoUrl && video.videoUrl.trim() !== '';
+
+            const getEmbedUrl = (url) => {
+                if (!url) return null;
+                if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                    let videoId = url;
+                    if (url.includes('v=')) videoId = url.split('v=')[1]?.split('&')[0];
+                    if (url.includes('youtu.be/')) videoId = url.split('youtu.be/')[1]?.split('?')[0];
+                    return `https://www.youtube.com/embed/${videoId}`;
+                }
+                if (url.includes('vimeo.com')) {
+                    const videoId = url.split('/').pop()?.split('?')[0];
+                    return `https://player.vimeo.com/video/${videoId}`;
+                }
+                return url;
+            };
+
+            const isDirectVideo = video.videoUrl?.endsWith('.mp4') || video.videoUrl?.endsWith('.webm');
+            const embedUrl = getEmbedUrl(video.videoUrl);
+
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg overflow-hidden card-hover`}>
+                    {/* Video Player - Inline */}
+                    {isPlaying && hasVideo && (
+                        <div className="relative w-full bg-black">
+                            <button
+                                onClick={() => setIsPlaying(false)}
+                                className="absolute top-2 right-2 z-10 bg-black bg-opacity-70 hover:bg-opacity-90 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold"
+                            >
+                                ✕
+                            </button>
+                            <div className="w-full h-80">
+                                {isDirectVideo ? (
+                                    <video
+                                        src={video.videoUrl}
+                                        controls
+                                        className="w-full h-full"
+                                        autoPlay
+                                    />
+                                ) : (
+                                    <iframe
+                                        width="100%"
+                                        height="100%"
+                                        src={embedUrl}
+                                        title={video.title}
+                                        frameBorder="0"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowFullScreen
+                                    ></iframe>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Thumbnail - Shows when not playing */}
+                    {!isPlaying && (
+                        <div 
+                            onClick={() => hasVideo && setIsPlaying(true)}
+                            className={`relative w-full h-48 overflow-hidden ${hasVideo ? 'cursor-pointer' : 'cursor-default'}`}
+                        >
+                            {video.thumbnailImage && video.thumbnailImage.trim() !== '' ? (
+                                <>
+                                    <img 
+                                        src={video.thumbnailImage} 
+                                        alt={video.title}
+                                        className="w-full h-full object-cover"
+                                    />
+                                    <div className="absolute inset-0 bg-black bg-opacity-0 hover:bg-opacity-30 transition-all flex items-center justify-center">
+                                        <div className="bg-white bg-opacity-80 rounded-full p-3 hover:bg-opacity-100 transition-all">
+                                            <span className="text-3xl">▶️</span>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="video-thumbnail bg-gradient-to-br from-blue-400 to-purple-500 h-48 flex items-center justify-center text-white">
+                                    {hasVideo ? (
+                                        <div className="flex flex-col items-center gap-2">
+                                            <span className="text-5xl">▶️</span>
+                                            <span className="text-sm font-semibold">Click to Play</span>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center gap-2">
+                                            <span className="text-5xl">🎥</span>
+                                            <span className="text-xs font-semibold">No Video</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Card Info */}
+                    <div className="p-6">
+                        <div className="flex items-center justify-between mb-2">
+                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                                video.category === 'Batting'
+                                    ? darkMode ? 'bg-blue-900 text-blue-300' : 'bg-blue-100 text-blue-700'
+                                    : darkMode ? 'bg-red-900 text-red-300' : 'bg-red-100 text-red-700'
+                            }`}>
+                                {video.category}
+                            </span>
+                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                                video.level === 'Beginner'
+                                    ? darkMode ? 'bg-green-900 text-green-300' : 'bg-green-100 text-green-700'
+                                    : video.level === 'Intermediate'
+                                    ? darkMode ? 'bg-yellow-900 text-yellow-300' : 'bg-yellow-100 text-yellow-700'
+                                    : darkMode ? 'bg-red-900 text-red-300' : 'bg-red-100 text-red-700'
+                            }`}>
+                                {video.level}
+                            </span>
+                        </div>
+                        <h3 className={`font-bold text-lg mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{video.title}</h3>
+                        <p className={`text-sm mb-3 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{video.description}</p>
+                        <div className={`flex items-center text-xs mb-3 ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                            <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                            {video.player}
+                            <span className="mx-2">•</span>
+                            <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+                            {video.duration}
+                            <span className="mx-2">•</span>
+                            <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+                            {video.views.toLocaleString()}
+                        </div>
+                        <div className={`${darkMode ? 'bg-yellow-900 border-yellow-600' : 'bg-yellow-50 border-yellow-400'} border-l-4 p-3 rounded`}>
+                            <p className={`text-xs font-medium flex items-center gap-2 ${darkMode ? 'text-yellow-200' : 'text-gray-700'}`}>
+                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M14 4l-3-3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7l-3-3z"/></svg>
+                                {video.matchContext}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Module 4: Historic Matches
+        function MatchesModule() {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Historic Matches & Tournament Highlights</h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Relive cricket's greatest moments and learn from legendary performances</p>
+                    </div>
+
+                    {/* Stats Overview */}
+                    <div className="grid md:grid-cols-4 gap-4 mb-8">
+                        <MatchStat label="Total Matches" value="500+" icon="🏏" />
+                        <MatchStat label="World Cups" value="48" icon="🏆" />
+                        <MatchStat label="Iconic Moments" value="200+" icon="⭐" />
+                        <MatchStat label="Total Views" value="2.5M+" icon="👁️" />
+                    </div>
+
+                    {/* Matches Grid */}
+                    <div className="space-y-6">
+                        {HISTORIC_MATCHES.map(match => (
+                            <MatchCard key={match.id} match={match} />
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function MatchStat({ label, value, icon }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-md p-6 text-center`}>
+                    <div className="flex justify-center mb-2">
+                        <EmojiToIcon emoji={icon} size="w-10 h-10" />
+                    </div>
+                    <p className="text-2xl font-bold text-blue-500">{value}</p>
+                    <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{label}</p>
+                </div>
+            );
+        }
+
+        function MatchCard({ match }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg overflow-hidden card-hover`}>
+                    <div className="md:flex">
+                        <div className="md:w-1/3 bg-gradient-to-br from-yellow-400 to-orange-500 p-12 flex items-center justify-center text-white">
+                            <div className="text-center">
+                                <div className="flex justify-center mb-4">
+                                    <TrophyIcon2 size="w-20 h-20" />
+                                </div>
+                                <div className="text-2xl font-bold">{match.year}</div>
+                            </div>
+                        </div>
+                        <div className="md:w-2/3 p-8">
+                            <div className="flex items-center mb-3">
+                                <span className={`text-xs font-semibold px-3 py-1 rounded-full mr-2 ${darkMode ? 'bg-purple-900 text-purple-300' : 'bg-purple-100 text-purple-700'}`}>
+                                    {match.type}
+                                </span>
+                                {match.iconic && (
+                                    <span className={`text-xs font-semibold px-3 py-1 rounded-full flex items-center gap-1 ${darkMode ? 'bg-red-900 text-red-300' : 'bg-red-100 text-red-700'}`}>
+                                        <GlowingStarIcon size="w-4 h-4" /> Iconic
+                                    </span>
+                                )}
+                            </div>
+                            <h3 className={`text-2xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{match.title}</h3>
+                            <p className={`text-sm font-medium mb-4 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{match.tournament}</p>
+                            <p className={`mb-6 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{match.description}</p>
+                            <div className="flex items-center justify-between">
+                                <div className={`flex items-center text-sm space-x-4 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                    <span className="flex items-center gap-1">
+                                        <EyeIcon size="w-4 h-4" /> {match.views.toLocaleString()} views
+                                    </span>
+                                    <span className="flex items-center gap-1">
+                                        <ClockIcon size="w-4 h-4" /> {match.duration}
+                                    </span>
+                                </div>
+                                <button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2">
+                                    <PlayIcon size="w-5 h-5" />
+                                    <span>Watch Now</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Module 5: Academy Finder
+        function AcademiesModule() {
+            const darkMode = useContext(DarkModeContext);
+            const [selectedAcademy, setSelectedAcademy] = useState(null);
+
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Find Cricket Academies Near You</h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Discover quality coaching, compare facilities, and book trial sessions</p>
+                    </div>
+
+                    {/* Map Simulation */}
+                    <div className={`${darkMode ? 'bg-gradient-to-br from-green-950 to-blue-950' : 'bg-gradient-to-br from-green-50 to-blue-50'} rounded-xl shadow-lg p-12 mb-8 relative overflow-hidden`}>
+                        <div className="text-center mb-6">
+                            <h3 className={`text-xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'} flex items-center justify-center gap-2`}>
+                                <MapIcon2 size="w-6 h-6" /> Your Location: Bangalore, India
+                            </h3>
+                            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Showing {CRICKET_ACADEMIES.length} academies within 10 km radius</p>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl mx-auto">
+                            {CRICKET_ACADEMIES.map((academy, idx) => (
+                                <div key={academy.id} className="text-center cursor-pointer hover:scale-110 transition-transform" onClick={() => setSelectedAcademy(academy)}>
+                                    <div className="academy-marker mx-auto mb-2"></div>
+                                    <p className={`text-xs font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{academy.distance} km</p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Academies List */}
+                    <div className="grid md:grid-cols-2 gap-6">
+                        {CRICKET_ACADEMIES.map(academy => (
+                            <AcademyCard key={academy.id} academy={academy} onSelect={setSelectedAcademy} />
+                        ))}
+                    </div>
+
+                    {/* Academy Details Modal */}
+                    {selectedAcademy && (
+                        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4" onClick={() => setSelectedAcademy(null)}>
+                            <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-8`} onClick={(e) => e.stopPropagation()}>
+                                <div className="flex justify-between items-start mb-6">
+                                    <div>
+                                        <h3 className={`text-2xl font-bold mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{selectedAcademy.name}</h3>
+                                        <p className={`flex items-center ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                            <MapIcon /> <span className="ml-2">{selectedAcademy.location} • {selectedAcademy.distance} km away</span>
+                                        </p>
+                                    </div>
+                                    <button onClick={() => setSelectedAcademy(null)} className={`text-3xl ${darkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-400 hover:text-gray-600'}`}>×</button>
+                                </div>
+                                
+                                <div className="space-y-6">
+                                    <div>
+                                        <h4 className={`font-semibold mb-3 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Facilities</h4>
+                                        <div className="flex flex-wrap gap-2">
+                                            {selectedAcademy.facilities.map(facility => (
+                                                <span key={facility} className={`text-xs font-medium px-3 py-1 rounded-full ${darkMode ? 'bg-green-900 text-green-300' : 'bg-green-100 text-green-700'}`}>
+                                                    ✓ {facility}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Monthly Fee</p>
+                                            <p className="text-xl font-bold text-blue-500">{selectedAcademy.fee}</p>
+                                        </div>
+                                        <div>
+                                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Rating</p>
+                                            <div className="flex items-center">
+                                                <div className="flex">
+                                                    {[1,2,3,4,5].map(i => (
+                                                        <StarIcon key={i} filled={i <= Math.floor(selectedAcademy.rating)} />
+                                                    ))}
+                                                </div>
+                                                <span className={`ml-2 text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>({selectedAcademy.reviews})</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex space-x-3">
+                                        <button className="flex-1 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                                            📞 Call Now
+                                        </button>
+                                        <button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                                            📅 Book Trial
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function AcademyCard({ academy, onSelect }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg p-6 card-hover cursor-pointer`} onClick={() => onSelect(academy)}>
+                    <div className="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 className={`text-xl font-bold mb-1 ${darkMode ? 'text-white' : 'text-gray-900'}`}>{academy.name}</h3>
+                            <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{academy.location}</p>
+                        </div>
+                        {academy.verified && (
+                            <span className={`text-xs font-semibold px-2 py-1 rounded-full flex items-center ${darkMode ? 'bg-blue-900 text-blue-300' : 'bg-blue-100 text-blue-700'}`}>
+                                <CheckIcon /> Verified
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="flex items-center mb-4">
+                        <div className="flex">
+                            {[1,2,3,4,5].map(i => (
+                                <StarIcon key={i} filled={i <= Math.floor(academy.rating)} />
+                            ))}
+                        </div>
+                        <span className={`ml-2 text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{academy.rating} ({academy.reviews} reviews)</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 mb-4 text-sm">
+                        <div className={`flex items-center gap-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <MapIcon2 size="w-4 h-4" className="flex-shrink-0" />
+                            {academy.distance} km away
+                        </div>
+                        <div className={`flex items-center gap-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <PeopleIcon size="w-4 h-4" className="flex-shrink-0" />
+                            {academy.coaches} Coaches
+                        </div>
+                        <div className={`flex items-center gap-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <PeopleIcon size="w-4 h-4" className="flex-shrink-0" />
+                            {academy.students} Students
+                        </div>
+                        <div className="flex items-center gap-1 text-blue-500 font-semibold">
+                            <MoneyIcon size="w-4 h-4" className="flex-shrink-0" />
+                            {academy.fee}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1 mb-4">
+                        {academy.facilities.slice(0, 3).map(facility => (
+                            <span key={facility} className={`text-xs px-2 py-1 rounded ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-700'}`}>
+                                {facility}
+                            </span>
+                        ))}
+                        {academy.facilities.length > 3 && (
+                            <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>+{academy.facilities.length - 3} more</span>
+                        )}
+                    </div>
+
+                    <button className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors">
+                        View Details
+                    </button>
+                </div>
+            );
+        }
+
+        // Module 6: Fundraiser
+        function FundraiserModule() {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className="slide-in">
+                    <div className="mb-8">
+                        <h2 className={`text-3xl font-bold mb-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>Support Talented Cricketers</h2>
+                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Help underprivileged cricketers achieve their dreams through transparent fundraising</p>
+                    </div>
+
+                    {/* Impact Stats */}
+                    <div className="grid md:grid-cols-4 gap-4 mb-8">
+                        <ImpactStat label="Cricketers Supported" value="247" icon="🏏" color="blue" />
+                        <ImpactStat label="Total Raised" value="₹68.5L" icon="💰" color="green" />
+                        <ImpactStat label="Active Fundraisers" value={FUNDRAISERS.length} icon="📊" color="purple" />
+                        <ImpactStat label="Success Rate" value="85%" icon="⭐" color="yellow" />
+                    </div>
+
+                    {/* Fundraisers Grid */}
+                    <div className="grid md:grid-cols-2 gap-6">
+                        {FUNDRAISERS.map(fundraiser => (
+                            <FundraiserCard key={fundraiser.id} fundraiser={fundraiser} />
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function ImpactStat({ label, value, icon, color }) {
+            const colors = {
+                blue: 'from-blue-500 to-blue-600',
+                green: 'from-green-500 to-green-600',
+                purple: 'from-purple-500 to-purple-600',
+                yellow: 'from-yellow-500 to-yellow-600'
+            };
+
+            return (
+                <div className={`bg-gradient-to-br ${colors[color]} text-white rounded-xl shadow-lg p-6`}>
+                    <div className="flex justify-center mb-2">
+                        <EmojiToIcon emoji={icon} size="w-10 h-10" />
+                    </div>
+                    <p className="text-3xl font-bold">{value}</p>
+                    <p className="text-sm opacity-90">{label}</p>
+                </div>
+            );
+        }
+
+        function FundraiserCard({ fundraiser }) {
+            const darkMode = useContext(DarkModeContext);
+            const percentage = (fundraiser.raised / fundraiser.goal) * 100;
+
+            return (
+                <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-xl shadow-lg overflow-hidden card-hover`}>
+                    <div className="bg-gradient-to-r from-orange-400 to-red-500 p-6 text-white">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center">
+                                <div className="text-5xl mr-4">{fundraiser.image}</div>
+                                <div>
+                                    <h3 className="text-2xl font-bold">{fundraiser.name}, {fundraiser.age}</h3>
+                                    <p className="text-orange-100">{fundraiser.role} • {fundraiser.location}</p>
+                                </div>
+                            </div>
+                            {fundraiser.verified && (
+                                <span className="bg-white bg-opacity-20 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1 rounded-full flex items-center">
+                                    <CheckIcon /> Academy Verified
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="p-6">
+                        <div className={`${darkMode ? 'bg-yellow-900 border-yellow-600' : 'bg-yellow-50 border-yellow-400'} border-l-4 p-3 rounded mb-4 flex items-center gap-2`}>
+                            <GiftIcon size="w-5 h-5" className="text-yellow-600 dark:text-yellow-500 flex-shrink-0" />
+                            <p className={`text-sm font-medium ${darkMode ? 'text-yellow-200' : 'text-gray-700'}`}>
+                                Latest Update: {fundraiser.recentUpdate}
+                            </p>
+                        </div>
+
+                        <p className={`mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{fundraiser.story}</p>
+
+                        <div className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'} rounded-lg p-3 mb-4`}>
+                            <p className={`text-xs mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Performance Stats</p>
+                            <p className={`text-sm font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{fundraiser.stats}</p>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="mb-4">
+                            <div className="flex justify-between text-sm mb-2">
+                                <span className={`font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>₹{fundraiser.raised.toLocaleString()} raised</span>
+                                <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Goal: ₹{fundraiser.goal.toLocaleString()}</span>
+                            </div>
+                            <div className={`w-full rounded-full h-3 ${darkMode ? 'bg-gray-600' : 'bg-gray-200'}`}>
+                                <div 
+                                    className="bg-gradient-to-r from-green-400 to-green-600 h-3 rounded-full transition-all duration-500"
+                                    style={{ width: `${Math.min(percentage, 100)}%` }}
+                                ></div>
+                            </div>
+                            <p className={`text-xs mt-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{Math.round(percentage)}% funded • {fundraiser.daysLeft} days left</p>
+                        </div>
+
+                        <div className={`flex items-center justify-between mb-4 text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                            <span className="flex items-center gap-1">
+                                <HeartIcon2 size="w-4 h-4" />
+                                {fundraiser.supporters} supporters
+                            </span>
+                            <span className="flex items-center gap-1">
+                                <AcademyIcon size="w-4 h-4" />
+                                {fundraiser.academy}
+                            </span>
+                        </div>
+
+                        <button className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-6 py-3 rounded-lg font-bold transition-all shadow-lg flex items-center justify-center gap-2">
+                            <HeartIcon2 size="w-5 h-5" />
+                            Support {fundraiser.name}'s Dream
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Module 7: IPL
+        function IPLModule() {
+            const darkMode = useContext(DarkModeContext);
+            const [view, setView] = useState('teams'); // 'teams' | 'records'
+
+            return (
+                <div className="slide-in">
+                    {/* Hero Banner */}
+                    <div className="bg-gradient-to-r from-orange-600 via-yellow-500 to-orange-600 rounded-2xl p-6 sm:p-10 mb-8 text-white relative overflow-hidden shadow-2xl">
+                        <div className="absolute inset-0 opacity-10 text-9xl flex items-center justify-center select-none pointer-events-none">
+                            🏆
+                        </div>
+                        <div className="relative z-10">
+                            <div className="flex items-center gap-3 mb-2">
+                                <span className="text-3xl">🏆</span>
+                                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Indian Premier League</h2>
+                            </div>
+                            <p className="text-orange-100 text-sm sm:text-base mb-6">The world's biggest T20 franchise cricket league · Est. 2008</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                {[
+                                    { label: 'Seasons', value: '17+' },
+                                    { label: 'Teams', value: '10' },
+                                    { label: 'Total Matches', value: '1000+' },
+                                    { label: 'Prize Pool', value: '₹20 Cr' },
+                                ].map(s => (
+                                    <div key={s.label} className="bg-white bg-opacity-20 backdrop-blur-sm rounded-xl p-3 text-center">
+                                        <p className="text-2xl font-extrabold">{s.value}</p>
+                                        <p className="text-xs text-orange-100 mt-0.5">{s.label}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Sub-nav */}
+                    <div className={`flex gap-2 mb-6 p-1 rounded-xl ${darkMode ? 'bg-gray-800' : 'bg-gray-100'} w-fit`}>
+                        {['teams', 'records'].map(v => (
+                            <button key={v} onClick={() => setView(v)}
+                                className={`px-5 py-2 rounded-lg font-semibold text-sm transition-all capitalize flex items-center gap-2 ${
+                                    view === v
+                                        ? 'bg-gradient-to-r from-orange-500 to-yellow-400 text-white shadow'
+                                        : darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-900'
+                                }`}>
+                                {v === 'teams' ? (
+                                    <>
+                                        <span className="text-lg">🏟️</span>
+                                        Teams
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="text-lg">📊</span>
+                                        Records
+                                    </>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Teams Grid */}
+                    {view === 'teams' && (
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                            {IPL_TEAMS.map(team => (
+                                <IPLTeamCard key={team.id} team={team} />
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Records */}
+                    {view === 'records' && (
+                        <div>
+                            <h3 className={`text-xl font-bold mb-5 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                <span className="text-2xl">📋</span>
+                                All-Time IPL Records
+                            </h3>
+                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
+                                {IPL_RECORDS.map((rec, i) => (
+                                    <div key={i} className={`rounded-xl p-5 shadow-md border-l-4 border-orange-400 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+                                        <div className="flex justify-center mb-2">
+                                            <span className="text-3xl">{rec.icon}</span>
+                                        </div>
+                                        <p className={`text-xs font-medium mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{rec.label}</p>
+                                        <p className="text-2xl font-extrabold text-orange-500">{rec.value}</p>
+                                        <p className={`text-sm font-semibold mt-1 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{rec.holder}</p>
+                                        <p className={`text-xs ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>{rec.team}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Player IPL Stats Table */}
+                            <h3 className={`text-xl font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                                <span className="text-2xl">🏏</span>
+                                Player IPL Stats
+                            </h3>
+                            <div className={`rounded-xl shadow-md overflow-hidden ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="bg-gradient-to-r from-orange-500 to-yellow-400 text-white">
+                                                <th className="text-left px-4 py-3 font-semibold">Player</th>
+                                                <th className="text-center px-3 py-3 font-semibold">Team</th>
+                                                <th className="text-center px-3 py-3 font-semibold">M</th>
+                                                <th className="text-center px-3 py-3 font-semibold">Runs/Wkts</th>
+                                                <th className="text-center px-3 py-3 font-semibold">Avg</th>
+                                                <th className="text-center px-3 py-3 font-semibold">Titles</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {PLAYERS_DATA.filter(p => p.stats.ipl.matches > 0).map((player, i) => {
+                                                const s = player.stats.ipl;
+                                                const isBat = player.role === "Batsman";
+                                                return (
+                                                    <tr key={player.id} className={`border-b transition-colors ${
+                                                        darkMode
+                                                            ? i % 2 === 0 ? 'bg-gray-800 border-gray-700' : 'bg-gray-750 border-gray-700'
+                                                            : i % 2 === 0 ? 'bg-white border-gray-100' : 'bg-orange-50 border-gray-100'
+                                                    }`}>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-lg">🏏</span>
+                                                                <span className={`font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{player.name}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-3 py-3 text-center">
+                                                            <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-full">{s.team}</span>
+                                                        </td>
+                                                        <td className={`px-3 py-3 text-center ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{s.matches}</td>
+                                                        <td className="px-3 py-3 text-center font-bold text-orange-500">{isBat ? s.runs : s.wickets}</td>
+                                                        <td className={`px-3 py-3 text-center ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{s.avg}</td>
+                                                        <td className="px-3 py-3 text-center">
+                                                            {s.titles > 0
+                                                                ? <span className="text-yellow-500 font-bold flex items-center justify-center gap-1">
+                                                                    {[...Array(Math.min(s.titles, 3))].map((_, idx) => <span key={idx} className="text-lg">🏆</span>)} {s.titles}
+                                                                  </span>
+                                                                : <span className={darkMode ? 'text-gray-500' : 'text-gray-400'}>—</span>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function IPLTeamCard({ team }) {
+            const darkMode = useContext(DarkModeContext);
+            return (
+                <div className={`rounded-xl shadow-lg overflow-hidden card-hover ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+                    {/* Team color banner */}
+                    <div className={`bg-gradient-to-r ${team.color} p-5 text-white`}>
+                        <div className="flex items-center justify-between mb-1">
+                            {team.logo ? (
+                                <img src={team.logo} alt={team.short} className="w-10 h-10 object-contain rounded-full" />
+                            ) : (
+                                <div className="w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center text-sm font-bold">{team.short}</div>
+                            )}
+                            {team.titles > 0 && (
+                                <div className="flex items-center gap-1 bg-white bg-opacity-25 rounded-full px-2 py-0.5">
+                                    <span className="text-lg">🏆</span>
+                                    <span className="text-xs font-bold">{team.titles}x</span>
+                                </div>
+                            )}
+                        </div>
+                        <h3 className="font-extrabold text-lg leading-tight">{team.name}</h3>
+                        <p className="text-white text-opacity-80 text-sm font-bold tracking-widest">{team.short}</p>
+                    </div>
+                    {/* Details */}
+                    <div className="p-4 space-y-2 text-sm">
+                        <div className={`flex justify-between ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <span className="text-xs font-medium opacity-60">Home Ground</span>
+                            <span className="text-xs font-semibold text-right max-w-[55%]">{team.homeGround}</span>
+                        </div>
+                        <div className={`flex justify-between ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <span className="text-xs font-medium opacity-60">Captain</span>
+                            <span className="text-xs font-semibold">{team.captain}</span>
+                        </div>
+                        <div className={`flex justify-between ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <span className="text-xs font-medium opacity-60">Top Scorer</span>
+                            <span className="text-xs font-semibold">{team.topScorer}</span>
+                        </div>
+                        <div className={`flex justify-between ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <span className="text-xs font-medium opacity-60">Top Wickets</span>
+                            <span className="text-xs font-semibold">{team.topWickets}</span>
+                        </div>
+                        <div className={`flex justify-between ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                            <span className="text-xs font-medium opacity-60">Titles</span>
+                            <span className="text-xs font-bold text-orange-500">{team.titles > 0 ? `${team.titles} 🏆` : 'Yet to Win'}</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render App
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
